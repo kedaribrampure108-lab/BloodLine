@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
+
+from flask import current_app
 
 from bloodline.db import create_notification, get_db, log_audit_event
 from bloodline.security import compute_priority_score, hash_password
@@ -10,6 +13,12 @@ from bloodline.security import compute_priority_score, hash_password
 
 def seed_demo_data() -> bool:
     """Populate fictional sample data if not already seeded. Returns True if seeded."""
+    if (
+        os.environ.get("BLOODLINE_ENV", "").strip().lower() == "production"
+        or current_app.config.get("ENV_NAME") == "production"
+    ):
+        raise RuntimeError("Fictional demo data seeding is disabled in production mode.")
+
     db = get_db()
     existing = db.execute(
         "SELECT id FROM users WHERE email = ?",

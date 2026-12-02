@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -256,3 +257,65 @@ def clear_login_attempts(identifier: str) -> None:
     db = get_db()
     db.execute("DELETE FROM login_attempts WHERE identifier = ?", (identifier,))
     db.commit()
+
+
+def bootstrap_admin_from_env() -> bool:
+    """Create a single initial administrator from environment variables if none exists.
+
+    Returns True if a new admin was created, False if an admin already existed or
+    bootstrap environment variables were not provided. Raises RuntimeError on
+    incomplete or invalid credentials.
+    """
+    db = get_db()
+    existing_admin = db.execute(
+        "SELECT id FROM users WHERE role = 'admin' LIMIT 1"
+    ).fetchone()
+    if existing_admin is not None:
+        return False
+
+    email = (os.environ.get("BLOODLINE_BOOTSTRAP_ADMIN_EMAIL") or "").strip().lower()
+    password = os.environ.get("BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD") or ""
+    full_name = (os.environ.get("BLOODLINE_BOOTSTRAP_ADMIN_NAME") or "System Administrator").strip()
+
+    if not email and not password:
+        return False
+    if not email or not password:
+        raise RuntimeError(
+            "Both BLOODLINE_BOOTSTRAP_ADMIN_EMAIL and BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD must be set together."
+        )
+    if not validate_email(email):
+        raise RuntimeError("BLOODLINE_BOOTSTRAP_ADMIN_EMAIL is not a valid email address.")
+    if len(full_name) < 2 or len(full_name) > 120:
+        raise RuntimeError("BLOODLINE_BOOTSTRAP_ADMIN_NAME must be between 2 and 120 characters.")
+    pw_ok, pw_msg = validate_password_strength(password)
+    if not pw_ok:
+        raise RuntimeError(f"BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD is invalid: {pw_msg}")
+    if password == "AdminDemo!2026":
+        raise RuntimeError("BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD must not use the fictional demo password.")
+
+    existing_email = db.execute(
+        "SELECT id FROM users WHERE email = ?",
+        (email,),
+    ).fetchone()
+    if existing_email is not None:
+        raise RuntimeError("BLOODLINE_BOOTSTRAP_ADMIN_EMAIL is already registered to a non-admin user.")
+
+    cur = db.execute(
+        """
+        INSERT INTO users (email, password_hash, role, full_name, status)
+        VALUES (?, ?, 'admin', ?, 'active')
+        """,
+        (email, hash_password(password), full_name),
+    )
+    admin_id = int(cur.lastrowid)
+    db.commit()
+
+    log_audit_event(
+        actor_user_id=admin_id,
+        action="ADMIN_BOOTSTRAPPED",
+        target_type="user",
+        target_id=admin_id,
+        details=f"Initial admin created via environment bootstrap ({email})",
+        ip_address="127.0.0.1",
+    )
+    return True

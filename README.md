@@ -68,9 +68,45 @@ BloodLine is a role-based web application built with **HTML, CSS, JavaScript, Py
 | Variable | Description | Dev Default |
 |---|---|---|
 | `BLOODLINE_ENV` | `development`, `testing`, or `production` | `development` |
-| `BLOODLINE_SECRET_KEY` | Flask session signing secret (`>= 32` chars in production) | Dev fallback key |
-| `BLOODLINE_ADMIN_INVITE_CODE` | Required invitation code for `/register/admin` | `BLOODLINE-ADMIN-2026` |
+| `BLOODLINE_SECRET_KEY` | Flask session signing secret (`>= 32` chars, high entropy, required in production) | Dev fallback key |
+| `BLOODLINE_ADMIN_INVITE_CODE` | Required invitation code for `/register/admin` (`>= 16` chars in production; if unset in production, `/register/admin` stays disabled) | `BLOODLINE-ADMIN-2026` |
+| `BLOODLINE_BOOTSTRAP_ADMIN_EMAIL` | Optional one-time initial administrator email for startup/CLI bootstrap | Unset |
+| `BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD` | Optional one-time initial administrator password (must meet complexity rules; never hardcoded) | Unset |
+| `BLOODLINE_BOOTSTRAP_ADMIN_NAME` | Optional display name for the bootstrapped administrator | `System Administrator` |
 | `BLOODLINE_DB_PATH` | Path to SQLite database file | `instance/bloodline.db` |
+
+---
+
+## Deploying Safely on Render
+
+1. **Create a Render Web Service** connected to your repository with Python 3.
+2. **Build Command:**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **Start Command:**
+
+   ```bash
+   gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+   ```
+
+   *(Running 1 worker with 4 threads and SQLite WAL mode avoids multi-process SQLite write contention while serving concurrent requests cleanly. Database schema initialization runs automatically and repeatably on startup.)*
+
+4. **Required & Recommended Render Environment Variables:**
+   - `BLOODLINE_ENV=production`
+   - `BLOODLINE_SECRET_KEY=<generate a 32+ character random secret>`
+   - `BLOODLINE_ADMIN_INVITE_CODE=<optional 16+ character secret code; omit to keep /register/admin disabled>`
+   - One-time administrator bootstrap (set for initial boot, then remove `BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD` after verifying sign-in):
+     - `BLOODLINE_BOOTSTRAP_ADMIN_EMAIL=<your-admin-email>`
+     - `BLOODLINE_BOOTSTRAP_ADMIN_PASSWORD=<strong-unique-password>`
+     - `BLOODLINE_BOOTSTRAP_ADMIN_NAME=<optional-admin-name>`
+   - Never run `flask --app app seed-db` in production (demo seeding is blocked when `BLOODLINE_ENV=production`).
+
+5. **SQLite Persistence Notice (Render Free):**
+   - **SQLite data is NOT persistent on Render Free.** Render Free instances use an ephemeral filesystem, so `instance/bloodline.db` is cleared on every redeploy, restart, or service spin-down.
+   - For persistent production storage, either attach a **Render Persistent Disk** (e.g., mounted at `/var/data` with `BLOODLINE_DB_PATH=/var/data/bloodline.db`) or migrate to a managed PostgreSQL database.
 
 ---
 

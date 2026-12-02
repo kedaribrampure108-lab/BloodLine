@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ def get_db() -> sqlite3.Connection:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA busy_timeout = 5000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
         g.db = conn
     return g.db
 
@@ -39,6 +41,19 @@ def init_db() -> None:
     schema_sql = schema_path.read_text(encoding="utf-8")
     db.executescript(schema_sql)
     db.commit()
+
+
+def ensure_database_ready() -> None:
+    """Safely and repeatably initialize SQLite schema under a file lock."""
+    db_path = Path(current_app.config["DATABASE"])
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = db_path.with_suffix(f"{db_path.suffix}.init.lock")
+    with lock_path.open("w", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            init_db()
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def sync_expired_inventory() -> int:

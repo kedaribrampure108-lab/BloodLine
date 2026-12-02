@@ -8,15 +8,21 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
+DEV_INSECURE_SECRET = "dev-insecure-change-me-bloodline-2026"
+TEST_INSECURE_SECRET = "test-secret-key-bloodline"
+DEV_ADMIN_INVITE = "BLOODLINE-ADMIN-2026"
+TEST_ADMIN_INVITE = "TEST-ADMIN-INVITE-CODE"
+
 
 class Config:
     """Base configuration shared across environments."""
 
+    ENV_NAME = "development"
     APP_NAME = "BloodLine"
     APP_TAGLINE = "Smart Blood Donation and Emergency Coordination System"
 
-    SECRET_KEY = os.environ.get("BLOODLINE_SECRET_KEY", "dev-insecure-change-me-bloodline-2026")
-    ADMIN_INVITE_CODE = os.environ.get("BLOODLINE_ADMIN_INVITE_CODE", "BLOODLINE-ADMIN-2026")
+    SECRET_KEY = os.environ.get("BLOODLINE_SECRET_KEY", DEV_INSECURE_SECRET)
+    ADMIN_INVITE_CODE = os.environ.get("BLOODLINE_ADMIN_INVITE_CODE", DEV_ADMIN_INVITE)
 
     DATABASE = str(
         Path(os.environ.get("BLOODLINE_DB_PATH", BASE_DIR / "instance" / "bloodline.db"))
@@ -60,33 +66,56 @@ class Config:
 class DevelopmentConfig(Config):
     """Local development configuration."""
 
+    ENV_NAME = "development"
     DEBUG = True
 
 
 class TestingConfig(Config):
     """Automated testing configuration."""
 
+    ENV_NAME = "testing"
     TESTING = True
     DEBUG = False
-    SECRET_KEY = "test-secret-key-bloodline"
-    ADMIN_INVITE_CODE = "TEST-ADMIN-INVITE-CODE"
+    SECRET_KEY = TEST_INSECURE_SECRET
+    ADMIN_INVITE_CODE = TEST_ADMIN_INVITE
     CSRF_ENABLED = True
 
 
 class ProductionConfig(Config):
     """Production configuration enforcing strict environment secrets."""
 
+    ENV_NAME = "production"
     DEBUG = False
+    TESTING = False
     SESSION_COOKIE_SECURE = True
 
     def __init__(self) -> None:
-        secret = os.environ.get("BLOODLINE_SECRET_KEY")
-        if not secret or len(secret) < 32:
+        secret = (os.environ.get("BLOODLINE_SECRET_KEY") or "").strip()
+        if (
+            not secret
+            or len(secret) < 32
+            or secret in (DEV_INSECURE_SECRET, TEST_INSECURE_SECRET)
+            or len(set(secret)) < 8
+        ):
             raise RuntimeError(
-                "BLOODLINE_SECRET_KEY must be set (>= 32 chars) in production."
+                "BLOODLINE_SECRET_KEY must be set in production (>= 32 chars, high entropy, non-default)."
             )
         self.SECRET_KEY = secret
-        self.ADMIN_INVITE_CODE = os.environ.get("BLOODLINE_ADMIN_INVITE_CODE", "")
+
+        invite_code = (os.environ.get("BLOODLINE_ADMIN_INVITE_CODE") or "").strip()
+        if invite_code:
+            if invite_code in (DEV_ADMIN_INVITE, TEST_ADMIN_INVITE) or len(invite_code) < 16:
+                raise RuntimeError(
+                    "BLOODLINE_ADMIN_INVITE_CODE must be >= 16 characters and non-default in production."
+                )
+            self.ADMIN_INVITE_CODE = invite_code
+        else:
+            # Fail closed: /register/admin remains disabled unless a strong invite code is configured.
+            self.ADMIN_INVITE_CODE = ""
+
+        db_override = os.environ.get("BLOODLINE_DB_PATH")
+        if db_override:
+            self.DATABASE = str(Path(db_override))
 
 
 CONFIG_MAP = {
