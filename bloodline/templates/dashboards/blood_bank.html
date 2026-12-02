@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Blood Bank Dashboard – BloodLine{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  {% include "dashboards/_sidebar.html" %}
+
+  <div class="dashboard-main stack-md">
+    <div id="overview" class="dashboard-topbar">
+      <div>
+        <h1>{{ org.org_name or 'Blood Bank Dashboard' }}</h1>
+        <p class="field-hint">Verified Blood Bank Portal &bull; {{ org.city }} &bull; License {{ org.license_number }}</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm sidebar-mobile-btn"
+        data-sidebar-toggle
+        aria-expanded="false"
+      >&#9776; Menu</button>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-accent">
+        <div class="stat-label">Inventory Batches Tracked</div>
+        <div class="stat-value">{{ inventory|length }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Incoming Hospital Requests</div>
+        <div class="stat-value">{{ incoming_requests|length }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Unread Alerts</div>
+        <div class="stat-value">{{ unread_count }}</div>
+      </div>
+    </div>
+
+    <section id="add-inventory" class="card">
+      <h3>Add Blood Inventory Batch</h3>
+      <form method="post" action="{{ url_for('dashboards.blood_bank_add_inventory') }}" data-validate-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="alert alert-error" data-form-error hidden role="alert"></div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inv-add-bg">Blood Group</label>
+            <select id="inv-add-bg" name="blood_group" required>
+              {% for bg in blood_groups %}
+                <option value="{{ bg }}">{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inv-add-comp">Blood Component</label>
+            <select id="inv-add-comp" name="blood_component" required>
+              {% for comp in blood_components %}
+                <option value="{{ comp }}">{{ comp }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inv-add-qty">Quantity (Units)</label>
+            <input id="inv-add-qty" name="quantity" type="number" min="0" max="10000" value="10" required>
+          </div>
+          <div class="form-group">
+            <label for="inv-add-status">Stock Status</label>
+            <select id="inv-add-status" name="stock_status" required>
+              {% for st in stock_statuses %}
+                <option value="{{ st }}">{{ st|replace('_', ' ')|title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inv-add-coll">Collection Date</label>
+            <input id="inv-add-coll" name="collection_date" type="date" required>
+          </div>
+          <div class="form-group">
+            <label for="inv-add-exp">Expiry Date</label>
+            <input id="inv-add-exp" name="expiry_date" type="date" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">Add Inventory Batch</button>
+      </form>
+    </section>
+
+    <section id="stock-table" class="card">
+      <h3>Current Blood Bank Stock</h3>
+      {% if inventory %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Component</th>
+                <th>Collection</th>
+                <th>Expiry</th>
+                <th>Units</th>
+                <th>Status</th>
+                <th>Update Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in inventory %}
+                <tr>
+                  <td><strong>{{ item.blood_group }}</strong></td>
+                  <td>{{ item.blood_component }}</td>
+                  <td>{{ item.collection_date }}</td>
+                  <td>{{ item.expiry_date }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td><span class="badge badge-{{ item.stock_status }}">{{ item.stock_status|replace('_', ' ') }}</span></td>
+                  <td>
+                    <form method="post" action="{{ url_for('dashboards.blood_bank_update_inventory', item_id=item.id) }}" class="inline-actions">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="number" name="quantity" min="0" max="10000" value="{{ item.quantity }}" aria-label="Units for batch {{ item.id }}">
+                      <select name="stock_status" aria-label="Status for batch {{ item.id }}">
+                        {% for st in stock_statuses %}
+                          <option value="{{ st }}" {% if item.stock_status == st %}selected{% endif %}>{{ st|replace('_', ' ') }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No inventory batches recorded yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="incoming-requests" class="card">
+      <h3>Prioritized Hospital Blood Requests</h3>
+      {% if incoming_requests %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Urgency</th>
+                <th>Hospital</th>
+                <th>City</th>
+                <th>Group &amp; Component</th>
+                <th>Units</th>
+                <th>Status</th>
+                <th>Coordinate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in incoming_requests %}
+                <tr>
+                  <td><span class="badge badge-{{ r.urgency }}">{{ r.urgency }}</span></td>
+                  <td>
+                    <strong>{{ r.hospital_name }}</strong>
+                    <div class="field-hint">{{ r.hospital_phone }}</div>
+                  </td>
+                  <td>{{ r.city }}</td>
+                  <td><strong>{{ r.blood_group }}</strong> &bull; {{ r.blood_component }}</td>
+                  <td>{{ r.units_requested }}</td>
+                  <td><span class="badge badge-{{ r.status }}">{{ r.status|replace('_', ' ') }}</span></td>
+                  <td>
+                    <form method="post" action="{{ url_for('dashboards.blood_bank_respond_request', req_id=r.id) }}" class="stack-md">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <div class="inline-actions">
+                        <input
+                          type="number"
+                          name="units_committed"
+                          min="0"
+                          max="500"
+                          value="{{ r.units_requested }}"
+                          aria-label="Units committed for request {{ r.id }}"
+                        >
+                        <input
+                          type="text"
+                          name="notes"
+                          maxlength="300"
+                          placeholder="Response note (optional)"
+                          aria-label="Response note for request {{ r.id }}"
+                        >
+                      </div>
+                      <div class="inline-actions">
+                        <button type="submit" name="status" value="in_progress" class="btn btn-secondary btn-sm">In Progress</button>
+                        <button type="submit" name="status" value="fulfilled" class="btn btn-primary btn-sm">Fulfill</button>
+                        <button type="submit" name="status" value="declined" class="btn btn-outline btn-sm">Decline</button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No active hospital requests at this time.</div>
+      {% endif %}
+    </section>
+
+    <section id="notifications" class="card">
+      <div class="dashboard-topbar">
+        <h3>In-App Notifications ({{ unread_count }} unread)</h3>
+        {% if unread_count > 0 %}
+          <form method="post" action="{{ url_for('dashboards.mark_all_notifications_read') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark All Read</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if notifications %}
+        <div class="stack-md">
+          {% for n in notifications %}
+            <div class="notif-item {% if n.is_read == 0 %}is-unread{% endif %}">
+              <div>
+                <span class="badge badge-{{ 'emergency' if n.category == 'emergency' else 'routine' }}">{{ n.category }}</span>
+                <strong>{{ n.title }}</strong>
+                <p class="field-hint">{{ n.message }} &bull; {{ n.created_at }}</p>
+              </div>
+              {% if n.is_read == 0 %}
+                <form method="post" action="{{ url_for('dashboards.mark_notification_read', notif_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No notifications yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

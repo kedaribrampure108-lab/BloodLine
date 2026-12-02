@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}BloodLine – Smart Blood Donation and Emergency Coordination System{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-badge">Emergency Coordination Platform</span>
+      <h1>Coordinating <span>Blood Availability</span> When Every Minute Counts</h1>
+      <p class="hero-lead">
+        BloodLine connects voluntary donors, verified hospitals, licensed blood banks, and system administrators
+        on a unified coordination workspace—streamlining inventory visibility, prioritized emergency requests,
+        and privacy-preserving donor outreach.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{{ url_for('auth.register', role='donor') }}">Register as Donor</a>
+        <a class="btn btn-outline" href="{{ url_for('auth.login', role='hospital') }}">Hospital Portal</a>
+        <a class="btn btn-secondary" href="{{ url_for('auth.login', role='blood_bank') }}">Blood Bank Portal</a>
+      </div>
+    </div>
+
+    <aside class="hero-panel" aria-label="Live aggregate network summary">
+      <h3>Network Snapshot (Non-PII Aggregate)</h3>
+      <p class="field-hint">Public figures show aggregate facility totals only—private donor identities are never published.</p>
+      <div class="hero-stats">
+        <div class="stat-tile">
+          <div class="stat-value">{{ stats.active_hospitals }}</div>
+          <div class="stat-label">Verified Hospitals</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-value">{{ stats.active_banks }}</div>
+          <div class="stat-label">Verified Blood Banks</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-value">{{ stats.available_units }}</div>
+          <div class="stat-label">Units Listed Available</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-value">{{ stats.open_requests }}</div>
+          <div class="stat-label">Active Requests</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="portals" class="section">
+  <div class="container">
+    <div class="section-header">
+      <h2>Role-Specific Portals</h2>
+      <p>Each participant accesses a dedicated registration flow, login gateway, and permission-scoped dashboard.</p>
+    </div>
+
+    <div class="grid-4">
+      <article class="card card-accent">
+        <span class="role-tag">Donors</span>
+        <h3>Voluntary Donors</h3>
+        <p>Manage your self-reported availability status, keep your city and blood group updated privately, and receive request alerts.</p>
+        <div class="inline-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login', role='donor') }}">Donor Login</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('auth.register', role='donor') }}">Register</a>
+        </div>
+      </article>
+
+      <article class="card card-accent">
+        <span class="role-tag">Hospitals</span>
+        <h3>Clinical Hospitals</h3>
+        <p>Submit prioritized emergency requests, search participating blood bank inventory by blood group and city, and view anonymized donor suggestions.</p>
+        <div class="inline-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login', role='hospital') }}">Hospital Login</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('auth.register', role='hospital') }}">Apply</a>
+        </div>
+      </article>
+
+      <article class="card card-accent">
+        <span class="role-tag">Blood Banks</span>
+        <h3>Licensed Blood Banks</h3>
+        <p>Track stock by blood group, component, collection and expiry dates, and respond to prioritized hospital requests.</p>
+        <div class="inline-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login', role='blood_bank') }}">Bank Login</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('auth.register', role='blood_bank') }}">Apply</a>
+        </div>
+      </article>
+
+      <article class="card card-accent">
+        <span class="role-tag">Administrators</span>
+        <h3>System Administrators</h3>
+        <p>Verify pending hospital and blood bank registrations, monitor system-wide readiness, and review security audit logs.</p>
+        <div class="inline-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login', role='admin') }}">Admin Login</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('auth.register', role='admin') }}">Invite Register</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="safety" class="section">
+  <div class="container stack-md">
+    <div class="section-header">
+      <h2>Governance, Safety &amp; Privacy Guardrails</h2>
+      <p>Built to support logistics coordination without replacing medical judgment or exposing personal donor records.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Verified Organizations</h3>
+        <p>Hospital and Blood Bank registrations remain in <strong>PENDING</strong> status until an administrator reviews and approves facility credentials.</p>
+      </div>
+      <div class="card">
+        <h3>Donor Privacy First</h3>
+        <p>Private donor names, emails, and phone numbers are never displayed on public pages or exposed in preliminary hospital suggestions.</p>
+      </div>
+      <div class="card">
+        <h3>Invite-Gated Admin Access</h3>
+        <p>Unrestricted public administrator sign-up is disabled; admin accounts require an authorized invitation code or CLI seeding.</p>
+      </div>
+    </div>
+
+    <div class="disclaimer-box" role="note">
+      <strong>Medical &amp; Clinical Disclaimer:</strong> BloodLine does <strong>not</strong> make automated medical eligibility decisions or automated blood compatibility decisions.
+      Any preliminary donor suggestions shown to verified hospitals are informational logistics indicators based solely on self-reported blood group, city, and availability status.
+      All donor screening, serology testing, and cross-matching must be performed by qualified healthcare professionals.
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Hospital Dashboard – BloodLine{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  {% include "dashboards/_sidebar.html" %}
+
+  <div class="dashboard-main stack-md">
+    <div id="overview" class="dashboard-topbar">
+      <div>
+        <h1>{{ org.org_name or 'Hospital Dashboard' }}</h1>
+        <p class="field-hint">Verified Hospital Portal &bull; {{ org.city }} &bull; License {{ org.license_number }}</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm sidebar-mobile-btn"
+        data-sidebar-toggle
+        aria-expanded="false"
+      >&#9776; Menu</button>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-accent">
+        <div class="stat-label">Total Submitted Requests</div>
+        <div class="stat-value">{{ my_requests|length }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Matching Inventory Batches</div>
+        <div class="stat-value">{{ inventory_rows|length }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Preliminary Donor Suggestions</div>
+        <div class="stat-value">{{ donor_suggestions|length }}</div>
+      </div>
+    </div>
+
+    <section id="new-request" class="card">
+      <h3>Submit Blood Coordination Request</h3>
+      <form method="post" action="{{ url_for('dashboards.hospital_create_request') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="req-bg">Blood Group</label>
+            <select id="req-bg" name="blood_group" required>
+              {% for bg in blood_groups %}
+                <option value="{{ bg }}">{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="req-comp">Blood Component</label>
+            <select id="req-comp" name="blood_component" required>
+              {% for comp in blood_components %}
+                <option value="{{ comp }}">{{ comp }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="req-units">Units Requested</label>
+            <input id="req-units" name="units_requested" type="number" min="1" max="500" value="2" required>
+          </div>
+          <div class="form-group">
+            <label for="req-urgency">Emergency Priority Level</label>
+            <select id="req-urgency" name="urgency" required>
+              {% for urg in urgency_levels %}
+                <option value="{{ urg }}">{{ urg|title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="req-city">Hospital City</label>
+            <input id="req-city" name="city" type="text" required value="{{ org.city or '' }}">
+          </div>
+          <div class="form-group">
+            <label for="req-notes">Logistics Notes (No Patient PII)</label>
+            <input id="req-notes" name="notes" type="text" maxlength="400" placeholder="e.g., Trauma theater standby">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Prioritized Request</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h3>Your Hospital Requests (Ordered by Priority)</h3>
+      {% if my_requests %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Urgency</th>
+                <th>Blood Group</th>
+                <th>Component</th>
+                <th>Units</th>
+                <th>Status</th>
+                <th>Assigned Bank</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in my_requests %}
+                <tr>
+                  <td>#{{ r.id }}</td>
+                  <td><span class="badge badge-{{ r.urgency }}">{{ r.urgency }}</span></td>
+                  <td><strong>{{ r.blood_group }}</strong></td>
+                  <td>{{ r.blood_component }}</td>
+                  <td>{{ r.units_requested }}</td>
+                  <td><span class="badge badge-{{ r.status }}">{{ r.status|replace('_', ' ') }}</span></td>
+                  <td>
+                    {{ r.assigned_bank_name or 'Pending bank' }}
+                    {% set req_resps = responses_by_req.get(r.id, []) %}
+                    {% if req_resps %}
+                      {% for resp in req_resps[:2] %}
+                        <div class="field-hint">
+                          {{ resp.bank_name }}: {{ resp.response_status|replace('_', ' ') }}
+                          {% if resp.units_committed %}({{ resp.units_committed }}u){% endif %}
+                          {% if resp.notes %}&mdash; {{ resp.notes }}{% endif %}
+                        </div>
+                      {% endfor %}
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if r.status in ('open', 'in_progress') %}
+                      <form method="post" action="{{ url_for('dashboards.hospital_cancel_request', req_id=r.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Cancel</button>
+                      </form>
+                    {% else %}
+                      &mdash;
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No blood requests submitted yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="inventory-lookup" class="card">
+      <h3>Participating Blood Bank Inventory Lookup</h3>
+      <form method="get" action="{{ url_for('dashboards.hospital') }}" class="filter-bar">
+        <div>
+          <label for="inv-bg">Blood Group</label>
+          <select id="inv-bg" name="blood_group">
+            <option value="">All Groups</option>
+            {% for bg in blood_groups %}
+              <option value="{{ bg }}" {% if filters.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="inv-comp">Component</label>
+          <select id="inv-comp" name="blood_component">
+            <option value="">All Components</option>
+            {% for comp in blood_components %}
+              <option value="{{ comp }}" {% if filters.blood_component == comp %}selected{% endif %}>{{ comp }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="inv-city">Location / City</label>
+          <input id="inv-city" name="city" type="text" value="{{ filters.city }}" placeholder="e.g., Riverdale">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Search Stock</button>
+      </form>
+
+      {% if inventory_rows %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Blood Bank</th>
+                <th>City</th>
+                <th>Group</th>
+                <th>Component</th>
+                <th>Units</th>
+                <th>Collected</th>
+                <th>Expires</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in inventory_rows %}
+                <tr>
+                  <td>
+                    <strong>{{ item.bank_name }}</strong>
+                    <div class="field-hint">{{ item.bank_phone }}</div>
+                  </td>
+                  <td>{{ item.bank_city }}</td>
+                  <td><strong>{{ item.blood_group }}</strong></td>
+                  <td>{{ item.blood_component }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ item.collection_date }}</td>
+                  <td>{{ item.expiry_date }}</td>
+                  <td><span class="badge badge-{{ item.stock_status }}">{{ item.stock_status|replace('_', ' ') }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No participating blood bank inventory matched your filter.</div>
+      {% endif %}
+    </section>
+
+    <section id="donor-suggestions" class="card">
+      <h3>Preliminary Donor Suggestions (Anonymized &amp; Non-Clinical)</h3>
+      <div class="disclaimer-box">
+        <strong>Suggestion Only — Not a Medical Decision:</strong> Results below reflect self-reported blood group, city, and availability only. They are <strong>not</strong> automated medical eligibility or blood compatibility determinations, and donor personal details remain protected.
+      </div>
+
+      <form method="get" action="{{ url_for('dashboards.hospital') }}" class="filter-bar">
+        <div>
+          <label for="sug-bg">Blood Group</label>
+          <select id="sug-bg" name="suggest_blood_group">
+            <option value="">All Groups</option>
+            {% for bg in blood_groups %}
+              <option value="{{ bg }}" {% if filters.suggest_blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="sug-city">Location / City</label>
+          <input id="sug-city" name="suggest_city" type="text" value="{{ filters.suggest_city }}" placeholder="e.g., Riverdale">
+        </div>
+        <div></div>
+        <button type="submit" class="btn btn-outline btn-sm">Filter Suggestions</button>
+      </form>
+
+      {% if donor_suggestions %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Anonymized Ref</th>
+                <th>Recorded Blood Group</th>
+                <th>Location</th>
+                <th>Availability</th>
+                <th>Notice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in donor_suggestions %}
+                <tr>
+                  <td><strong>{{ s.suggestion_ref }}</strong></td>
+                  <td>{{ s.blood_group }}</td>
+                  <td>{{ s.city }}</td>
+                  <td><span class="badge badge-{{ s.availability_status }}">{{ s.availability_status }}</span></td>
+                  <td class="field-hint">Preliminary suggestion only</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No available donor suggestions matched the selected filters.</div>
+      {% endif %}
+    </section>
+
+    <section id="notifications" class="card">
+      <div class="dashboard-topbar">
+        <h3>In-App Notifications ({{ unread_count }} unread)</h3>
+        {% if unread_count > 0 %}
+          <form method="post" action="{{ url_for('dashboards.mark_all_notifications_read') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark All Read</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if notifications %}
+        <div class="stack-md">
+          {% for n in notifications %}
+            <div class="notif-item {% if n.is_read == 0 %}is-unread{% endif %}">
+              <div>
+                <span class="badge badge-{{ 'emergency' if n.category == 'emergency' else 'routine' }}">{{ n.category }}</span>
+                <strong>{{ n.title }}</strong>
+                <p class="field-hint">{{ n.message }} &bull; {{ n.created_at }}</p>
+              </div>
+              {% if n.is_read == 0 %}
+                <form method="post" action="{{ url_for('dashboards.mark_notification_read', notif_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No notifications yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

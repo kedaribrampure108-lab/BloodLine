@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role_meta.label }} Registration – BloodLine{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+  <div class="container auth-card">
+    <nav class="role-tabs" aria-label="Switch registration role">
+      {% for key, meta in all_roles.items() %}
+        <a
+          class="role-tab {% if key == role %}is-active{% endif %}"
+          href="{{ url_for('auth.register', role=key) }}"
+        >{{ meta.label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="auth-header">
+      <span class="role-tag">{{ role_meta.label }} Registration</span>
+      <h1>Create {{ role_meta.label }} Account</h1>
+      <p>{{ role_meta.register_subtitle }}</p>
+    </div>
+
+    {% if errors %}
+      <div class="alert alert-error" role="alert">
+        <strong>Please fix the following:</strong>
+        <ul>
+          {% for err in errors %}
+            <li>{{ err }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.register', role=role) }}" data-validate-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="alert alert-error" data-form-error hidden role="alert"></div>
+
+      <div class="form-group">
+        <label for="full_name">
+          {% if role in ('hospital', 'blood_bank') %}Primary Coordinator Name{% else %}Full Name{% endif %}
+        </label>
+        <input
+          id="full_name"
+          name="full_name"
+          type="text"
+          required
+          minlength="2"
+          maxlength="120"
+          value="{{ form_data.get('full_name', '') }}"
+          placeholder="e.g., Jordan Alvarez"
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          value="{{ form_data.get('email', '') }}"
+          placeholder="name@example.org"
+        >
+      </div>
+
+      {% if role == 'donor' %}
+        <div class="form-row">
+          <div class="form-group">
+            <label for="blood_group">Self-Reported Blood Group</label>
+            <select id="blood_group" name="blood_group" required>
+              <option value="">Select blood group</option>
+              {% for bg in blood_groups %}
+                <option value="{{ bg }}" {% if form_data.get('blood_group') == bg %}selected{% endif %}>{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="city">City / Locality</label>
+            <input
+              id="city"
+              name="city"
+              type="text"
+              required
+              value="{{ form_data.get('city', '') }}"
+              placeholder="e.g., Riverdale"
+            >
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="region">Region / State (Optional)</label>
+            <input
+              id="region"
+              name="region"
+              type="text"
+              value="{{ form_data.get('region', '') }}"
+              placeholder="e.g., North District"
+            >
+          </div>
+          <div class="form-group">
+            <label for="phone_private">Private Contact Phone (Optional)</label>
+            <input
+              id="phone_private"
+              name="phone_private"
+              type="tel"
+              value="{{ form_data.get('phone_private', '') }}"
+              placeholder="Kept private"
+            >
+          </div>
+        </div>
+        <p class="field-hint">
+          Privacy notice: Your name, email, and phone number are never shown publicly. Blood group entries are self-reported and not a medical eligibility determination.
+        </p>
+
+      {% elif role in ('hospital', 'blood_bank') %}
+        <div class="form-row">
+          <div class="form-group">
+            <label for="org_name">Facility / Organization Name</label>
+            <input
+              id="org_name"
+              name="org_name"
+              type="text"
+              required
+              value="{{ form_data.get('org_name', '') }}"
+              placeholder="e.g., Metro General Hospital"
+            >
+          </div>
+          <div class="form-group">
+            <label for="license_number">License / Registration Reference</label>
+            <input
+              id="license_number"
+              name="license_number"
+              type="text"
+              required
+              value="{{ form_data.get('license_number', '') }}"
+              placeholder="e.g., HOSP-LIC-2048"
+            >
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="city">City</label>
+            <input
+              id="city"
+              name="city"
+              type="text"
+              required
+              value="{{ form_data.get('city', '') }}"
+              placeholder="e.g., Riverdale"
+            >
+          </div>
+          <div class="form-group">
+            <label for="contact_phone">Facility Dispatch Phone</label>
+            <input
+              id="contact_phone"
+              name="contact_phone"
+              type="tel"
+              required
+              value="{{ form_data.get('contact_phone', '') }}"
+              placeholder="e.g., 555-0140"
+            >
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="address">Facility Address (Optional)</label>
+          <input
+            id="address"
+            name="address"
+            type="text"
+            value="{{ form_data.get('address', '') }}"
+            placeholder="Street and district"
+          >
+        </div>
+        <div class="alert alert-warning">
+          Verification Policy: New {{ role_meta.label }} accounts start in <strong>PENDING</strong> status and require administrator approval before sign-in.
+        </div>
+
+      {% elif role == 'admin' %}
+        <div class="form-group">
+          <label for="invite_code">Administrator Invitation Code</label>
+          <input
+            id="invite_code"
+            name="invite_code"
+            type="password"
+            required
+            placeholder="Enter authorized invite code"
+          >
+          <p class="field-hint">Public admin registration is restricted. Only authorized personnel with a valid invitation code may register.</p>
+        </div>
+      {% endif %}
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-with-btn">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              minlength="8"
+              data-password-strength
+              autocomplete="new-password"
+              placeholder="At least 8 characters"
+            >
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-password="password">Show</button>
+          </div>
+          <div class="password-meter" data-password-meter></div>
+        </div>
+        <div class="form-group">
+          <label for="confirm_password">Confirm Password</label>
+          <input
+            id="confirm_password"
+            name="confirm_password"
+            type="password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Re-enter password"
+          >
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">
+        {% if role in ('hospital', 'blood_bank') %}Submit {{ role_meta.label }} Application{% else %}Create {{ role_meta.label }} Account{% endif %}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already registered as {{ role_meta.label }}?
+      <a href="{{ url_for('auth.login', role=role) }}">Sign in here</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

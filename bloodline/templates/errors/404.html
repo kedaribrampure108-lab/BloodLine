@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found (404) – BloodLine{% endblock %}
+{% block content %}
+<section class="auth-wrapper">
+  <div class="container auth-card">
+    <span class="role-tag">HTTP 404</span>
+    <h1>Page Not Found</h1>
+    <p>The BloodLine page you requested could not be found.</p>
+    <a class="btn btn-primary" href="{{ url_for('public.landing') }}">Return Home</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Administrator Dashboard – BloodLine{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  {% include "dashboards/_sidebar.html" %}
+
+  <div class="dashboard-main stack-md">
+    <div id="overview" class="dashboard-topbar">
+      <div>
+        <h1>Administrator Governance Dashboard</h1>
+        <p class="field-hint">Verify hospital and blood bank credentials, enforce account governance, and inspect audit logs.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm sidebar-mobile-btn"
+        data-sidebar-toggle
+        aria-expanded="false"
+      >&#9776; Menu</button>
+    </div>
+
+    <div class="grid-4">
+      <div class="card card-accent">
+        <div class="stat-label">Pending Verifications</div>
+        <div class="stat-value">{{ metrics.pending_orgs }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Verified Organizations</div>
+        <div class="stat-value">{{ metrics.active_orgs }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Donors (Available / Total)</div>
+        <div class="stat-value">{{ metrics.available_donors }} / {{ metrics.total_donors }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Open Emergencies / Total Req</div>
+        <div class="stat-value">{{ metrics.open_emergencies }} / {{ metrics.total_requests }}</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="stat-label">Available (Non-Expired) Stock Units</div>
+        <div class="stat-value">{{ metrics.available_units }}</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Expired Stock Units</div>
+        <div class="stat-value">{{ metrics.expired_units }}</div>
+      </div>
+    </div>
+
+    <section id="org-verifications" class="card">
+      <h3>Hospital &amp; Blood Bank Verification Queue</h3>
+      {% if organizations %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Facility Name</th>
+                <th>License Ref</th>
+                <th>City</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for o in organizations %}
+                <tr>
+                  <td><span class="role-tag">{{ o.role|replace('_', ' ') }}</span></td>
+                  <td>
+                    <strong>{{ o.org_name }}</strong>
+                    <div class="field-hint">{{ o.full_name }} &bull; {{ o.email }}</div>
+                  </td>
+                  <td>{{ o.license_number }}</td>
+                  <td>{{ o.city }}</td>
+                  <td><span class="badge badge-{{ o.status }}">{{ o.status }}</span></td>
+                  <td>
+                    <div class="inline-actions">
+                      {% if o.status != 'active' %}
+                        <form method="post" action="{{ url_for('dashboards.admin_update_user_status', target_user_id=o.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="status" value="active">
+                          <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                        </form>
+                      {% endif %}
+                      {% if o.status != 'suspended' %}
+                        <form method="post" action="{{ url_for('dashboards.admin_update_user_status', target_user_id=o.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="status" value="suspended">
+                          <button type="submit" class="btn btn-secondary btn-sm">Suspend</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No hospital or blood bank organizations registered yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="requests-monitor" class="card">
+      <h3>Blood Requests Monitor (Prioritized)</h3>
+      {% if all_requests %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Urgency</th>
+                <th>Hospital</th>
+                <th>City</th>
+                <th>Group &amp; Component</th>
+                <th>Units</th>
+                <th>Status</th>
+                <th>Assigned Bank</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for req in all_requests %}
+                <tr>
+                  <td>#{{ req.id }}</td>
+                  <td><span class="badge badge-{{ req.urgency }}">{{ req.urgency }}</span></td>
+                  <td>{{ req.hospital_name }}</td>
+                  <td>{{ req.city }}</td>
+                  <td><strong>{{ req.blood_group }}</strong> &bull; {{ req.blood_component }}</td>
+                  <td>{{ req.units_requested }}</td>
+                  <td><span class="badge badge-{{ req.status }}">{{ req.status|replace('_', ' ') }}</span></td>
+                  <td>{{ req.assigned_bank_name or 'Unassigned' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No blood coordination requests recorded yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="inventory-monitor" class="card">
+      <h3>Blood Bank Inventory Monitor</h3>
+      {% if all_inventory %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Blood Bank</th>
+                <th>City</th>
+                <th>Group</th>
+                <th>Component</th>
+                <th>Units</th>
+                <th>Collection</th>
+                <th>Expiry</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in all_inventory %}
+                <tr>
+                  <td>{{ item.bank_name }}</td>
+                  <td>{{ item.bank_city }}</td>
+                  <td><strong>{{ item.blood_group }}</strong></td>
+                  <td>{{ item.blood_component }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ item.collection_date }}</td>
+                  <td>{{ item.expiry_date }}</td>
+                  <td><span class="badge badge-{{ item.stock_status }}">{{ item.stock_status|replace('_', ' ') }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No blood inventory batches recorded yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="users-list" class="card">
+      <h3>User Directory</h3>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Governance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in all_users %}
+              <tr>
+                <td>#{{ u.id }}</td>
+                <td>{{ u.full_name }}</td>
+                <td>{{ u.email }}</td>
+                <td>{{ u.role|replace('_', ' ') }}</td>
+                <td><span class="badge badge-{{ u.status }}">{{ u.status }}</span></td>
+                <td>
+                  {% if u.id != g.current_user.id %}
+                    <form method="post" action="{{ url_for('dashboards.admin_update_user_status', target_user_id=u.id) }}" class="inline-actions">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      {% if u.status == 'active' %}
+                        <input type="hidden" name="status" value="suspended">
+                        <button type="submit" class="btn btn-secondary btn-sm">Suspend</button>
+                      {% else %}
+                        <input type="hidden" name="status" value="active">
+                        <button type="submit" class="btn btn-outline btn-sm">Activate</button>
+                      {% endif %}
+                    </form>
+                  {% else %}
+                    <span class="field-hint">Current session</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="audit-log" class="card">
+      <h3>Recent Security &amp; Coordination Audit Log</h3>
+      {% if audit_logs %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in audit_logs %}
+                <tr>
+                  <td>{{ log.created_at }}</td>
+                  <td>{{ log.actor_email or 'System / Guest' }}</td>
+                  <td><strong>{{ log.action }}</strong></td>
+                  <td>{{ log.target_type }} {{ log.target_id }}</td>
+                  <td class="field-hint">{{ log.details }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No audit records yet.</div>
+      {% endif %}
+    </section>
+
+    <section id="notifications" class="card">
+      <div class="dashboard-topbar">
+        <h3>In-App Notifications ({{ unread_count }} unread)</h3>
+        {% if unread_count > 0 %}
+          <form method="post" action="{{ url_for('dashboards.mark_all_notifications_read') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark All Read</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if notifications %}
+        <div class="stack-md">
+          {% for n in notifications %}
+            <div class="notif-item {% if n.is_read == 0 %}is-unread{% endif %}">
+              <div>
+                <span class="badge badge-{{ 'emergency' if n.category == 'emergency' else 'routine' }}">{{ n.category }}</span>
+                <strong>{{ n.title }}</strong>
+                <p class="field-hint">{{ n.message }} &bull; {{ n.created_at }}</p>
+              </div>
+              {% if n.is_read == 0 %}
+                <form method="post" action="{{ url_for('dashboards.mark_notification_read', notif_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No notifications yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

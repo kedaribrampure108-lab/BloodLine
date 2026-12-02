@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="BloodLine Logo">
+  <defs>
+    <linearGradient id="blGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#991B1B"/>
+      <stop offset="100%" stop-color="#7F1D1D"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#blGrad)"/>
+  <path d="M32 13 C32 13 18 28.5 18 38.5 C18 46.2 24.3 52 32 52 C39.7 52 46 46.2 46 38.5 C46 28.5 32 13 32 13 Z" fill="#FFFFFF"/>
+  <path d="M21 39 H26.5 L29.2 32.5 L33.2 44 L36.4 36.5 L38.5 39 H43" fill="none" stroke="#8B0000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

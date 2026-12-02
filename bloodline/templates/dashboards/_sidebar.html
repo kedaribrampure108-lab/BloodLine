@@ -1,0 +1,43 @@
+<aside class="sidebar" data-sidebar aria-label="Dashboard navigation">
+  <div class="sidebar-user">
+    <span class="role-tag">{{ active_role|replace('_', ' ') }}</span>
+    <div class="sidebar-user-name">{{ g.current_user.full_name }}</div>
+    <div class="sidebar-user-meta">{{ g.current_user.email }}</div>
+  </div>
+
+  <nav class="sidebar-nav">
+    {% if active_role == 'donor' %}
+      <a class="sidebar-link is-active" href="#overview">Donor Overview</a>
+      <a class="sidebar-link" href="#profile">Private Profile</a>
+      <a class="sidebar-link" href="#requests">Coordination Notices</a>
+      <a class="sidebar-link" href="#donation-centres">Donation Centres</a>
+    {% elif active_role == 'hospital' %}
+      <a class="sidebar-link is-active" href="#overview">Hospital Overview</a>
+      <a class="sidebar-link" href="#new-request">Submit Request</a>
+      <a class="sidebar-link" href="#inventory-lookup">Bank Inventory Lookup</a>
+      <a class="sidebar-link" href="#donor-suggestions">Donor Suggestions</a>
+    {% elif active_role == 'blood_bank' %}
+      <a class="sidebar-link is-active" href="#overview">Blood Bank Overview</a>
+      <a class="sidebar-link" href="#add-inventory">Add Inventory Batch</a>
+      <a class="sidebar-link" href="#stock-table">Stock Inventory</a>
+      <a class="sidebar-link" href="#incoming-requests">Hospital Requests</a>
+    {% elif active_role == 'admin' %}
+      <a class="sidebar-link is-active" href="#overview">System Metrics</a>
+      <a class="sidebar-link" href="#org-verifications">Organization Verification</a>
+      <a class="sidebar-link" href="#requests-monitor">Requests Monitor</a>
+      <a class="sidebar-link" href="#inventory-monitor">Inventory Monitor</a>
+      <a class="sidebar-link" href="#users-list">User Directory</a>
+      <a class="sidebar-link" href="#audit-log">Security Audit Log</a>
+    {% endif %}
+    <a class="sidebar-link" href="#notifications">
+      <span>Notifications</span>
+      <span class="badge {% if unread_count > 0 %}badge-emergency{% else %}badge-routine{% endif %}">{{ unread_count }}</span>
+    </a>
+  </nav>
+
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline btn-block btn-sm">Sign Out</button>
+  </form>
+</aside>
+<div class="sidebar-backdrop" data-sidebar-backdrop></div>

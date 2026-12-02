@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role_meta.label }} Login – BloodLine{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+  <div class="container auth-card">
+    <nav class="role-tabs" aria-label="Switch login role">
+      {% for key, meta in all_roles.items() %}
+        <a
+          class="role-tab {% if key == role %}is-active{% endif %}"
+          href="{{ url_for('auth.login', role=key) }}"
+        >{{ meta.label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="auth-header">
+      <span class="role-tag">{{ role_meta.label }} Portal</span>
+      <h1>{{ role_meta.label }} Sign In</h1>
+      <p>{{ role_meta.login_subtitle }}</p>
+    </div>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.login', role=role) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          value="{{ email_val }}"
+          placeholder="you@example.org"
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="input-with-btn">
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Enter your password"
+          >
+          <button type="button" class="btn btn-secondary btn-sm" data-toggle-password="password">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Sign In as {{ role_meta.label }}</button>
+    </form>
+
+    <div class="auth-footer">
+      Need {% if role == 'admin' %}an{% else %}a{% endif %} {{ role_meta.label }} account?
+      <a href="{{ url_for('auth.register', role=role) }}">Register here</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

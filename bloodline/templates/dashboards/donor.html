@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Donor Dashboard – BloodLine{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  {% include "dashboards/_sidebar.html" %}
+
+  <div class="dashboard-main stack-md">
+    <div id="overview" class="dashboard-topbar">
+      <div>
+        <h1>Donor Dashboard</h1>
+        <p class="field-hint">Manage your self-reported availability and review regional coordination notices.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm sidebar-mobile-btn"
+        data-sidebar-toggle
+        aria-expanded="false"
+      >&#9776; Menu</button>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-accent">
+        <div class="stat-label">Self-Reported Blood Group</div>
+        <div class="stat-value">{{ profile.blood_group or 'N/A' }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">City / Region</div>
+        <div class="stat-value">{{ profile.city or 'Not set' }}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="stat-label">Current Availability</div>
+        <p>
+          <span class="badge badge-{{ profile.availability_status }}">{{ profile.availability_status }}</span>
+        </p>
+        <form method="post" action="{{ url_for('dashboards.donor_toggle_availability') }}" class="inline-actions">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if profile.availability_status == 'available' %}
+            <input type="hidden" name="availability_status" value="unavailable">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark Temporarily Unavailable</button>
+          {% else %}
+            <input type="hidden" name="availability_status" value="available">
+            <button type="submit" class="btn btn-primary btn-sm">Mark Available</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="disclaimer-box">
+      <strong>Privacy &amp; Clinical Notice:</strong> Your name, email, and phone number remain private and are not visible on public pages or hospital suggestion lists. BloodLine does not determine medical donation eligibility; licensed donation staff perform all health screenings.
+    </div>
+
+    <section id="profile" class="card">
+      <h3>Private Donor Profile</h3>
+      <form method="post" action="{{ url_for('dashboards.donor_update_profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="donor-bg">Self-Reported Blood Group</label>
+            <select id="donor-bg" name="blood_group" required>
+              {% for bg in blood_groups %}
+                <option value="{{ bg }}" {% if profile.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="donor-city">City</label>
+            <input id="donor-city" name="city" type="text" required value="{{ profile.city or '' }}">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="donor-region">Region</label>
+            <input id="donor-region" name="region" type="text" value="{{ profile.region or '' }}">
+          </div>
+          <div class="form-group">
+            <label for="donor-phone">Private Contact Phone</label>
+            <input id="donor-phone" name="phone_private" type="tel" value="{{ profile.phone_private or '' }}">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+      </form>
+    </section>
+
+    <section id="requests" class="card">
+      <h3>Active Hospital Coordination Notices (Prioritized)</h3>
+      {% if open_requests %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Urgency</th>
+                <th>Hospital</th>
+                <th>City</th>
+                <th>Blood Group</th>
+                <th>Component</th>
+                <th>Units</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for req in open_requests %}
+                <tr>
+                  <td><span class="badge badge-{{ req.urgency }}">{{ req.urgency }}</span></td>
+                  <td>{{ req.hospital_name }}</td>
+                  <td>{{ req.city }}</td>
+                  <td><strong>{{ req.blood_group }}</strong></td>
+                  <td>{{ req.blood_component }}</td>
+                  <td>{{ req.units_requested }}</td>
+                  <td><span class="badge badge-{{ req.status }}">{{ req.status|replace('_', ' ') }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No open hospital coordination requests right now.</div>
+      {% endif %}
+    </section>
+
+    <section id="donation-centres" class="card">
+      <h3>Authorized Donation Centres</h3>
+      <p class="field-hint">Only administrator-verified Blood Banks are listed below. Contact a licensed centre directly for clinical donor screening.</p>
+      {% if donation_centres %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Centre Name</th>
+                <th>City / Region</th>
+                <th>Address</th>
+                <th>Phone</th>
+                <th>License Ref</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in donation_centres %}
+                <tr>
+                  <td><strong>{{ c.org_name }}</strong></td>
+                  <td>{{ c.city }}{% if c.region %} ({{ c.region }}){% endif %}</td>
+                  <td>{{ c.address or 'On file' }}</td>
+                  <td>{{ c.contact_phone }}</td>
+                  <td>{{ c.license_number }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No verified donation centres are available right now.</div>
+      {% endif %}
+    </section>
+
+    <section id="notifications" class="card">
+      <div class="dashboard-topbar">
+        <h3>In-App Notifications ({{ unread_count }} unread)</h3>
+        {% if unread_count > 0 %}
+          <form method="post" action="{{ url_for('dashboards.mark_all_notifications_read') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark All Read</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if notifications %}
+        <div class="stack-md">
+          {% for n in notifications %}
+            <div class="notif-item {% if n.is_read == 0 %}is-unread{% endif %}">
+              <div>
+                <span class="badge badge-{{ 'emergency' if n.category == 'emergency' else 'routine' }}">{{ n.category }}</span>
+                <strong>{{ n.title }}</strong>
+                <p class="field-hint">{{ n.message }} &bull; {{ n.created_at }}</p>
+              </div>
+              {% if n.is_read == 0 %}
+                <form method="post" action="{{ url_for('dashboards.mark_notification_read', notif_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No notifications yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
